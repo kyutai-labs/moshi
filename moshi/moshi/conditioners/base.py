@@ -77,7 +77,7 @@ class ConditionAttributes:
 
     @property
     def tensor_attributes(self) -> tp.Iterable[str]:
-        return self.text.keys()
+        return self.tensor.keys()
 
     @staticmethod
     def condition_types() -> tp.FrozenSet[str]:
