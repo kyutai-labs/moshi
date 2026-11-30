@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-import sphn
 import torch
 import tqdm.auto
 from safetensors.torch import load_file
@@ -683,6 +682,8 @@ class TTSModel:
         return ConditionAttributes(text=text, tensor=tensors)
 
     def get_prefix(self, audio_path: Path) -> torch.Tensor:
+        import sphn  # lazy: only needed here, and sphn has no linux-aarch64 wheels
+
         wav, _ = sphn.read(audio_path, sample_rate=self.mimi.sample_rate)
         with torch.no_grad():
             prefix = self.mimi.encode(torch.from_numpy(wav).to(device=self.lm.device)[None])[0, :, :-2]
