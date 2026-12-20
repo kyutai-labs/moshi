@@ -96,6 +96,8 @@ class InferenceState:
 
     def run(self, in_pcms: torch.Tensor) -> list[tuple[torch.Tensor, torch.Tensor]]:
         """Returns a list of tupel `(text_tokens, audio_tokens)`"""
+        if in_pcms.shape[-1] == 0:
+            raise ValueError("Expected non-empty audio for inference")
         out_pcms_per_item: list[list[torch.Tensor]] = [
             [] for _ in range(self.batch_size)
         ]
@@ -125,14 +127,11 @@ class InferenceState:
             pad_left = int(pad_left * 24000)
             pad_right = int((pad_right + 1.0) * 24000)
             in_pcms = torch.nn.functional.pad(in_pcms, (pad_left, pad_right), mode="constant")
-        # We keep only fully frames.
-        chunks = deque(
-            [
-                chunk
-                for chunk in in_pcms.split(self.frame_size, dim=2)
-                if chunk.shape[-1] == self.frame_size
-            ]
-        )
+        chunks = deque(in_pcms.split(self.frame_size, dim=2))
+        # Mimi needs full frames. Pad only the tail to keep the last samples.
+        missing = self.frame_size - chunks[-1].shape[-1]
+        if missing:
+            chunks[-1] = torch.nn.functional.pad(chunks[-1], (0, missing))
 
         self.printer.print_header()
         while not all(eos_reached):
