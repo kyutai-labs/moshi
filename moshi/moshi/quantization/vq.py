@@ -147,6 +147,13 @@ class ResidualVectorQuantizer(BaseQuantizer):
         # codes is [B, K, T], with T frames, K nb of codebooks, vq.decode expects [K, B, T].
         codes = codes.transpose(0, 1)
         quantized = self.vq.decode(codes)
+        if quantized.shape[-1] == 0 and isinstance(self.output_proj, torch.nn.Conv1d):
+            # Conv1d rejects empty sequences. Its 1x1 projection is equivalent to
+            # a linear layer over the channel dimension, including under autocast.
+            return torch.nn.functional.linear(
+                quantized.transpose(1, 2), self.output_proj.weight.squeeze(-1),
+                self.output_proj.bias,
+            ).transpose(1, 2)
         quantized = self.output_proj(quantized)
         return quantized
 
