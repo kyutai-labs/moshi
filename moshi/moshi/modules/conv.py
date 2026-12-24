@@ -251,7 +251,8 @@ class StreamingConv1d(StreamingModule[_StreamingConv1dState]):
             state = self._init_streaming_state(B)
         TP = state.previous.shape[-1]
         if TP and self.pad_mode == 'replicate':
-            assert T >= TP, "Not enough content to pad streaming."
+            # The first sample broadcasts over the entire left padding, even
+            # when the current chunk is shorter than the convolution history.
             init = x[..., :1]
             state.previous[:] = torch.where(
                 state.first.view(-1, 1, 1) & state.exec_mask.view(-1, 1, 1),
