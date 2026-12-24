@@ -108,13 +108,22 @@ class StreamingModule(abc.ABC, nn.Module, tp.Generic[StateT]):
             fn(name, child)
 
     def _start_streaming(self, batch_size: int, exit_stack: ExitStack):
+        started: list[StreamingModule] = []
+
         def _start_streaming(name: str, module: StreamingModule):
             assert module._streaming_state is None, f"{name} is already streaming!"
             state = module._init_streaming_state(batch_size)
             exit_stack.enter_context(state)
             module._streaming_state = state
+            started.append(module)
 
-        self._apply_named_streaming(_start_streaming)
+        try:
+            self._apply_named_streaming(_start_streaming)
+        except BaseException:
+            # Roll back only states started here, leaving existing streams intact.
+            for module in started:
+                module._streaming_state = None
+            raise
 
     def _stop_streaming(self) -> None:
         def _stop_streaming(name: str, module: StreamingModule):
@@ -131,10 +140,10 @@ class StreamingModule(abc.ABC, nn.Module, tp.Generic[StateT]):
     def streaming(self, batch_size: int) -> ExitStack:
         """Context manager to enter streaming mode. Reset streaming state on exit."""
 
-        exit_stack = ExitStack()
-        self._start_streaming(batch_size, exit_stack)
-        exit_stack.callback(self._stop_streaming)
-        return exit_stack
+        with ExitStack() as exit_stack:
+            self._start_streaming(batch_size, exit_stack)
+            exit_stack.callback(self._stop_streaming)
+            return exit_stack.pop_all()
 
     def reset_streaming(self, reset_mask: torch.Tensor | None = None) -> None:
         """Reset the streaming state."""
