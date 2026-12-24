@@ -233,6 +233,42 @@ class RingKVCache:
             self.end_offset,
         )
 
+    def complete_chunk(self, k: torch.Tensor, v: torch.Tensor, exec_mask: torch.Tensor) -> KVCacheResult:
+        """Return the old history and the new chunk before overwriting the ring.
+
+        Multi-step causal attention needs the history visible to the first query,
+        even when later queries in the chunk overwrite those entries. The caller's
+        causal/context mask selects the correct window for each query.
+        """
+        B, H, T, D = k.shape
+        indexes = torch.arange(self.capacity, device=self.end_offset.device, dtype=torch.long)
+        last_offset = self.end_offset.view(-1, 1) - 1
+        positions = last_offset - (last_offset - indexes) % self.capacity
+        chunk_positions = self.end_offset.view(-1, 1) + torch.arange(T, device=k.device)
+        result = KVCacheResult(
+            torch.cat([self.cache[0], k], dim=2),
+            torch.cat([self.cache[1], v], dim=2),
+            torch.cat([positions, chunk_positions], dim=1),
+        )
+
+        # Keep only the tail that fits in the persistent ring. This also avoids
+        # duplicate scatter indices for chunks longer than the context.
+        tail = min(T, self.capacity)
+        write_indexes = chunk_positions[:, -tail:] % self.capacity
+        k = k[:, :, -tail:]
+        v = v[:, :, -tail:]
+        if self.respect_exec_mask:
+            write_indexes = write_indexes.view(B, 1, tail, 1).expand(-1, H, tail, D)
+            mask = exec_mask.view(B, 1, 1, 1)
+            self.cache[0].scatter_(2, write_indexes, torch.where(mask, k, self.cache[0].gather(2, write_indexes)))
+            self.cache[1].scatter_(2, write_indexes, torch.where(mask, v, self.cache[1].gather(2, write_indexes)))
+            self.end_offset.add_(T * exec_mask)
+        else:
+            self.cache[0].index_copy_(2, write_indexes[0], k)
+            self.cache[1].index_copy_(2, write_indexes[0], v)
+            self.end_offset.add_(T)
+        return result
+
     def complete(self, k: torch.Tensor, v: torch.Tensor, exec_mask: torch.Tensor) -> KVCacheResult:
         assert k.shape[:-1] == v.shape[:-1], (k.shape, v.shape)
         B, H, T, D = k.shape
@@ -489,6 +525,8 @@ class StreamingMultiheadAttention(StreamingModule[_MHAState]):
         state = self._streaming_state
         if state is None or state.kv_cache is None:
             return KVCacheResult.from_kv(k, v)
+        elif self.causal and k.shape[2] > 1:
+            return state.kv_cache.complete_chunk(k, v, state.exec_mask)
         else:
             return state.kv_cache.complete(k, v, state.exec_mask)
 
