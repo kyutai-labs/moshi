@@ -128,6 +128,10 @@ class BaseConditioner(nn.Module, tp.Generic[Prepared]):
         else:
             self.learnt_padding = None
 
+        if isinstance(self.output_proj, nn.Identity) and self.learnt_padding is None:
+            # Track device moves even when the conditioner has no parameters.
+            self.register_buffer("_device_anchor", torch.empty(0, device=device), persistent=False)
+
     def prepare(self, *args, **kwargs) -> Prepared:
         """Should be any part of the processing that will lead to a synchronization
         point, e.g. BPE tokenization with transfer to the GPU.
