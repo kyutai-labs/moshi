@@ -152,7 +152,7 @@ class BaseConditioner(nn.Module, tp.Generic[Prepared]):
         cond, mask = self._get_condition(inputs)
         B, T, C = cond.shape
         if T == 0 and self.pad_empty:
-            cond = torch.zeros(B, T, C, device=cond.device, dtype=cond.dtype)
+            cond = torch.zeros(B, 1, C, device=cond.device, dtype=cond.dtype)
             mask = torch.zeros_like(cond[..., 0], dtype=torch.bool)
 
         cond = self.output_proj(cond)
