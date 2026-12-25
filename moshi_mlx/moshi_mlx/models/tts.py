@@ -325,7 +325,7 @@ def script_to_entries(
                 _add_entry(idx, word)
             if match.group(1):
                 break_duration = float(match.group(1))
-                padding = int(round(break_duration * frame_rate))
+                padding = round(break_duration * frame_rate)
                 entry = Entry(tokens=[], text="", padding=padding)
                 entries.append(entry)
         if line:
@@ -413,8 +413,10 @@ class TTSModel:
         initial_padding: int = 2,
         max_padding: int = 8,
         voice_repo: str = DEFAULT_DSM_TTS_VOICE_REPO,
-        raw_config: dict = {},
+        raw_config: dict | None = None,
     ):
+        if raw_config is None:
+            raw_config = {}
         self.lm = lm
         self.mimi = mimi
         self.tokenizer = tokenizer
@@ -450,9 +452,9 @@ class TTSModel:
             cfg_conditioner = self.lm.condition_provider.conditioners["cfg"]
             assert isinstance(cfg_conditioner, LutConditioner)
             assert cfg_conditioner.possible_values is not None
-            valid_cfg_conditionings = set(
+            valid_cfg_conditionings = {
                 float(x) for x in cfg_conditioner.possible_values
-            )
+            }
         return valid_cfg_conditionings
 
     @cached_property
@@ -481,9 +483,9 @@ class TTSModel:
         prefixes: list[mx.array] | None = None,
         cfg_is_no_prefix: bool = True,
         cfg_is_no_text: bool = True,
-        on_audio_hook: tp.Optional[tp.Callable[[mx.array], None]] = None,
-        on_text_hook: tp.Optional[tp.Callable[[mx.array], None]] = None,
-        on_frame: tp.Optional[tp.Callable[[mx.array], None]] = None,
+        on_audio_hook: tp.Callable[[mx.array], None] | None = None,
+        on_text_hook: tp.Callable[[mx.array], None] | None = None,
+        on_frame: tp.Callable[[mx.array], None] | None = None,
     ) -> TTSResult:
         """Synthesize text to audio. Returns a `TTSResult`.
 

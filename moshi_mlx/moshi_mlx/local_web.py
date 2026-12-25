@@ -5,29 +5,28 @@
 import argparse
 import asyncio
 import json
-import queue
+import multiprocessing
 import os
+import queue
+import sys
 import tarfile
 import time
-import sys
-import numpy as np
-import multiprocessing
-from pathlib import Path
-import sentencepiece
-from enum import Enum
-import typing as tp
-import sphn
-import aiohttp
-from aiohttp import web
 import webbrowser
+from enum import Enum
+from pathlib import Path
+from typing import ClassVar
 
-import mlx.core as mx
-import mlx.nn as nn
-
-import rustymimi
-from moshi_mlx import models, utils
-
+import aiohttp
 import huggingface_hub
+import mlx.core as mx
+import numpy as np
+import rustymimi
+import sentencepiece
+import sphn
+from aiohttp import web
+from mlx import nn
+
+from moshi_mlx import models, utils
 
 SAMPLE_RATE = 24000
 FRAME_SIZE = 1920
@@ -37,7 +36,7 @@ CHANNELS = 1
 def colorize(text, color):
     code = f"\033[{color}m"
     restore = "\033[0m"
-    return "".join([code, text, restore])
+    return f"{code}{text}{restore}"
 
 
 def log(level: str, msg: str):
@@ -59,9 +58,9 @@ def hf_hub_download(repo, path: str) -> str:
 
 
 class Stats:
-    send_times: tp.List[float] = []
-    model_times: tp.List[tp.Tuple[float, float]] = []
-    recv_times: tp.List[float] = []
+    send_times: ClassVar[list[float]] = []
+    model_times: ClassVar[list[tuple[float, float]]] = []
+    recv_times: ClassVar[list[float]] = []
 
 
 class PrinterType(Enum):
@@ -419,7 +418,7 @@ def main():
     if lm_config is None:
         try:
             lm_config = hf_hub_download(args.hf_repo, "config.json")
-        except Exception:
+        except (OSError, ValueError):
             log("warning", "Cannot download config, using defaults.")
     if lm_config is None:
         lm_config = models.config_v0_1()
