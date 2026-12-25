@@ -44,7 +44,7 @@ def multinomial(
         q = torch.empty_like(input_).exponential_(1, generator=generator)
         q = input_ / q
         output_ = q.argmax(dim=-1, keepdim=True)
-    output = output_.reshape(*list(input.shape[:-1]), -1)
+    output = output_.reshape(*input.shape[:-1], num_samples)
     return output
 
 
@@ -69,14 +69,15 @@ def sample_top_p(probs: torch.Tensor, p: float) -> torch.Tensor:
 
     Args:
         probs (torch.Tensor): Input probabilities with token candidates on the last dimension.
-        p (int): The p in “top-p”.
+        p (float): Keep the smallest prefix with at least this probability mass.
     Returns:
         torch.Tensor: Sampled tokens.
     """
     probs_sort, probs_idx = torch.sort(probs, dim=-1, descending=True)
-    probs_sum = torch.cumsum(probs_sort, dim=-1)
-    mask = probs_sum - probs_sort > p
-    probs_sort *= (~mask).float()
+    if p < 1.0:
+        # Keep the token that reaches p, including an exact match, and always keep the first.
+        prefix = torch.cumsum(probs_sort[..., :-1], dim=-1)
+        probs_sort[..., 1:].masked_fill_(prefix >= p, 0)
     probs_sort.div_(probs_sort.sum(dim=-1, keepdim=True))
     next_token = multinomial(probs_sort, num_samples=1)
     next_token = torch.gather(probs_idx, -1, next_token)
