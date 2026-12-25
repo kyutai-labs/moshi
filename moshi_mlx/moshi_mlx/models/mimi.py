@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 
 import mlx.core as mx
-import mlx.nn as nn
+from mlx import nn
 
 from ..modules import (
     ConvDownsample1d,
@@ -192,7 +192,6 @@ class Mimi(nn.Module):
     ) -> nn.Module:
         weights = []
         for k, v in mx.load(file).items():
-            v: mx.array = v
             k: str = ".".join([s.removeprefix("_") for s in k.split(".")])
             if k.startswith("encoder.model."):
                 k = k.replace("encoder.model.", "encoder.")
@@ -230,10 +229,8 @@ class Mimi(nn.Module):
             k = k.replace(".block.3.", ".block.1.")
 
             # PyTorch layout for conv weights is outC, inC, kSize, for MLX it's outC, kSize, inC
-            if (
-                k.endswith(".conv.weight")
-                or k.endswith(".output_proj.weight")
-                or k.endswith(".input_proj.weight")
+            if k.endswith(
+                (".conv.weight", ".output_proj.weight", ".input_proj.weight")
             ):
                 v = v.swapaxes(-1, -2)
             # PyTorch layout for conv-transposed weights is inC, outC, kSize, for MLX it's outC, kSize, inC

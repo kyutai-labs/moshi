@@ -5,7 +5,7 @@
 from dataclasses import dataclass
 
 import mlx.core as mx
-import mlx.nn as nn
+from mlx import nn
 
 from ..modules.conditioner import (
     ConditionProvider,
@@ -359,7 +359,7 @@ class Lm(nn.Module):
                 k = k.replace(".alpha", ".weight")
                 k = k.replace(".in_proj_weight", ".in_proj.weight")
                 mlx_t[k] = v
-            if k.startswith("condition_provider.") or k.startswith("extra_heads."):
+            if k.startswith(("condition_provider.", "extra_heads.")):
                 mlx_t[k] = v
 
         for slice_idx in range(lm_config.depformer.num_slices):

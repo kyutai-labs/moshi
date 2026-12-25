@@ -2,7 +2,6 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
-from typing import Optional
 
 import mlx.core as mx
 
@@ -135,7 +134,7 @@ class LmGen:
         ]
         return text, extra_heads
 
-    def last_audio_tokens(self) -> Optional[mx.array]:
+    def last_audio_tokens(self) -> mx.array | None:
         gen_idx = self.step_idx - 1 - self.max_delay
         if gen_idx < 0:
             return None

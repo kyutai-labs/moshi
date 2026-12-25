@@ -2,14 +2,14 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
-from dataclasses import dataclass
 import sys
+from dataclasses import dataclass
 
 
 def colorize(text, color):
     code = f"\033[{color}m"
     restore = "\033[0m"
-    return "".join([code, text, restore])
+    return f"{code}{text}{restore}"
 
 
 def make_log(level: str, msg: str) -> str:

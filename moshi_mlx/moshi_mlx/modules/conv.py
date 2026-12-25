@@ -3,8 +3,9 @@
 # LICENSE file in the root directory of this source tree.
 
 import math
+
 import mlx.core as mx
-import mlx.nn as nn
+from mlx import nn
 
 
 class Conv1d(nn.Module):
@@ -20,7 +21,6 @@ class Conv1d(nn.Module):
         bias: bool = True,
     ):
         super().__init__()
-        nn.Conv1d
         scale = 1 / (in_channels * ksize)
         self.weight = mx.random.uniform(
             low=-scale,
@@ -62,7 +62,6 @@ class ConvTranspose1d(nn.Module):
         bias: bool = True,
     ):
         super().__init__()
-        nn.Conv1d
         scale = 1 / (in_channels * ksize)
         self.weight = mx.random.uniform(
             low=-scale,
@@ -191,7 +190,7 @@ def get_extra_padding_for_conv1d(
 ) -> int:
     len_ = xs.shape[-1]
     nframes = max(len_ + padding_total - ksize, 0) / stride + 1.0
-    ideal_len = (int(math.ceil(nframes)) - 1) * stride + ksize - padding_total
+    ideal_len = (math.ceil(nframes) - 1) * stride + ksize - padding_total
     return max(0, ideal_len - len_)
 
 

@@ -4,18 +4,18 @@
 
 import argparse
 import json
-import numpy as np
 import time
 
-from huggingface_hub import hf_hub_download
 import mlx.core as mx
-import mlx.nn as nn
+import numpy as np
 import rustymimi
 import sentencepiece
 import sphn
+from huggingface_hub import hf_hub_download
+from mlx import nn
 
-from .client_utils import make_log
 from . import models, utils
+from .client_utils import make_log
 
 
 def log(level: str, msg: str):
@@ -138,7 +138,7 @@ def main():
     all_out_pcm = []
     start_time = time.time()
     log("info", f"steps to run: {steps}")
-    for idx in range(0, steps):
+    for idx in range(steps):
         pcm_data = in_pcms[:, idx * 1920 : (idx + 1) * 1920]
         other_audio_tokens = audio_tokenizer.encode_step(pcm_data[None, 0:1])
         other_audio_tokens = mx.array(other_audio_tokens).transpose(0, 2, 1)[
