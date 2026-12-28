@@ -61,6 +61,7 @@ class MoshiHandler(StreamHandler):
         for message in cast(websockets.sync.client.ClientConnection, self.ws):
             if len(message) == 0:
                 yield None
+                continue
             kind = message[0]
             if kind == 1:
                 payload = message[1:]
