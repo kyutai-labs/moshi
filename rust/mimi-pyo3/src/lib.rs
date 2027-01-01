@@ -373,6 +373,8 @@ fn write_wav(
     let mut w = std::io::BufWriter::new(w);
     let data = data.as_array().to_vec();
     mm::wav::write_pcm_as_wav(&mut w, &data, sample_rate).w_f(&filename)?;
+    // BufWriter ignores flush errors when dropped; explicitly propagate them.
+    std::io::Write::flush(&mut w).w_f(&filename)?;
     Ok(())
 }
 
