@@ -126,6 +126,8 @@ class Line:
 
 class Printer:
     def __init__(self, max_cols: int = 80, stream=sys.stdout, err_stream=sys.stderr):
+        if max_cols < 3:
+            raise ValueError("max_cols must be at least 3")
         self.max_cols = max_cols
         self.line = Line(stream)
         self.stream = stream
@@ -146,6 +148,17 @@ class Printer:
             return True
         return False
 
+    def _add_wrapped(self, token: str, color: str | None = None):
+        remaining = self.max_cols - len(self.line)
+        while len(token) > remaining:
+            self.line.add(token[:remaining], color)
+            self.line.add(" |")
+            self.line.newline()
+            self.line.add("| ")
+            token = token[remaining:]
+            remaining = self.max_cols - len(self.line)
+        self.line.add(token, color)
+
     def print_token(self, token: str, color: str | None = None):
         self._remove_pending()
         remaining = self.max_cols - len(self.line)
@@ -158,7 +171,7 @@ class Printer:
                 self.line.add(end)
                 self.line.newline()
                 self.line.add("| ")
-                self.line.add(token, color)
+                self._add_wrapped(token, color)
             else:
                 assert color is None
                 erase_count = None
@@ -168,9 +181,9 @@ class Printer:
                         # probably a LAG message
                         erase_count = idx
                         break
+                    cumulated = entry.msg + cumulated
                     if entry.msg.startswith(" "):
                         erase_count = idx + 1
-                        cumulated = entry.msg + cumulated
                         break
                 if erase_count is not None:
                     if erase_count > 0:
@@ -181,13 +194,9 @@ class Printer:
                     self.line.newline()
                     self.line.add("| ")
                     token = cumulated.lstrip() + token
-                    self.line.add(token)
+                    self._add_wrapped(token)
                 else:
-                    self.line.add(token[:remaining])
-                    self.line.add(" |")
-                    self.line.newline()
-                    self.line.add("| ")
-                    self.line.add(token[remaining:])
+                    self._add_wrapped(token)
         self.line.flush()
 
     def log(self, level: str, msg: str):
